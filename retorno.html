@@ -1,0 +1,1391 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>REI - Sistema de Controle de Retornos</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .sidebar {
+            transition: transform 0.3s ease-in-out;
+        }
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        .small-loader {
+            width: 20px;
+            height: 20px;
+            border-width: 2px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        /* Estilos para o Modal */
+        .modal-overlay {
+            transition: opacity 0.3s ease;
+        }
+        .modal-container {
+            transition: transform 0.3s ease;
+        }
+    </style>
+</head>
+<body class="bg-gray-100">
+
+    <!-- Tela de Login -->
+    <div id="login-page" class="flex items-center justify-center min-h-screen bg-gray-50">
+        <div class="w-full max-w-md p-8 space-y-8 bg-white rounded-lg shadow-md">
+            <div class="text-center">
+                <h2 class="text-3xl font-extrabold text-gray-900">REI - Controle de Retornos</h2>
+                <p class="mt-2 text-sm text-gray-600">Acesse sua conta para continuar</p>
+            </div>
+            <form id="login-form" class="mt-8 space-y-6">
+                <div class="rounded-md shadow-sm -space-y-px">
+                    <div>
+                        <label for="email-address" class="sr-only">Email</label>
+                        <input id="email-address" name="email" type="email" autocomplete="email" required class="relative block w-full px-3 py-2 text-gray-900 placeholder-gray-500 border border-gray-300 rounded-none appearance-none rounded-t-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm" placeholder="Email">
+                    </div>
+                    <div>
+                        <label for="password" class="sr-only">Senha</label>
+                        <input id="password" name="password" type="password" autocomplete="current-password" required class="relative block w-full px-3 py-2 text-gray-900 placeholder-gray-500 border border-gray-300 rounded-none appearance-none rounded-b-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm" placeholder="Senha">
+                    </div>
+                </div>
+                <div class="flex items-center justify-between">
+                    <div class="text-sm">
+                        <a href="#" id="signup-link" class="font-medium text-indigo-600 hover:text-indigo-500">
+                            Não tem uma conta? Cadastre-se
+                        </a>
+                    </div>
+                </div>
+                <div>
+                    <button type="submit" class="relative flex justify-center w-full px-4 py-2 text-sm font-medium text-white bg-indigo-600 border border-transparent rounded-md group hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
+                        Entrar
+                    </button>
+                </div>
+                <div id="login-error" class="text-sm text-center text-red-500"></div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Tela de Cadastro -->
+    <div id="signup-page" class="flex items-center justify-center min-h-screen bg-gray-50" style="display: none;">
+        <div class="w-full max-w-md p-8 space-y-8 bg-white rounded-lg shadow-md">
+            <div class="text-center">
+                <h2 class="text-3xl font-extrabold text-gray-900">Crie sua Conta</h2>
+                <p class="mt-2 text-sm text-gray-600">O acesso será liberado por um administrador.</p>
+            </div>
+            <form id="signup-form" class="mt-8 space-y-6">
+                 <div class="rounded-md shadow-sm -space-y-px">
+                    <div>
+                        <label for="signup-name" class="sr-only">Nome Completo</label>
+                        <input id="signup-name" name="name" type="text" required class="relative block w-full px-3 py-2 text-gray-900 placeholder-gray-500 border border-gray-300 rounded-none appearance-none rounded-t-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm" placeholder="Nome Completo">
+                    </div>
+                    <div>
+                        <label for="signup-email" class="sr-only">Email</label>
+                        <input id="signup-email" name="email" type="email" autocomplete="email" required class="relative block w-full px-3 py-2 text-gray-900 placeholder-gray-500 border border-gray-300 rounded-none appearance-none focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm" placeholder="Email">
+                    </div>
+                    <div>
+                        <label for="signup-password" class="sr-only">Senha</label>
+                        <input id="signup-password" name="password" type="password" autocomplete="new-password" required class="relative block w-full px-3 py-2 text-gray-900 placeholder-gray-500 border border-gray-300 rounded-none appearance-none rounded-b-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm" placeholder="Senha (mínimo 6 caracteres)">
+                    </div>
+                </div>
+                <div>
+                    <button type="submit" class="relative flex justify-center w-full px-4 py-2 text-sm font-medium text-white bg-indigo-600 border border-transparent rounded-md group hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
+                        Cadastrar
+                    </button>
+                </div>
+                 <div class="text-sm text-center">
+                    <a href="#" id="login-link" class="font-medium text-indigo-600 hover:text-indigo-500">
+                        Já tem uma conta? Faça login
+                    </a>
+                </div>
+                <div id="signup-message" class="text-sm text-center text-green-500"></div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Aplicação Principal (oculta por padrão) -->
+    <div id="app" class="hidden">
+        <!-- Overlay para a sidebar em modo mobile -->
+        <div id="sidebar-overlay" class="fixed inset-0 z-30 hidden bg-black bg-opacity-50 lg:hidden"></div>
+        
+        <!-- Sidebar -->
+        <div id="sidebar" class="fixed top-0 left-0 z-40 w-64 h-screen text-white bg-gray-800 sidebar transform -translate-x-full lg:translate-x-0">
+            <div class="p-4 text-2xl font-bold">REI</div>
+            <nav id="nav-links" class="mt-10"></nav>
+            <div class="absolute bottom-0 w-full p-4">
+                <button id="logout-button" class="w-full px-4 py-2 font-bold text-white bg-red-500 rounded hover:bg-red-700">
+                    Sair
+                </button>
+            </div>
+        </div>
+        
+        <!-- Conteúdo Principal -->
+        <div id="main-content" class="lg:ml-64">
+            <header class="flex items-center justify-between p-4 bg-white shadow-md">
+                <!-- Botão Hamburger para mobile -->
+                 <button id="sidebar-toggle" class="p-2 text-gray-500 rounded-md lg:hidden focus:outline-none focus:bg-gray-100">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path></svg>
+                </button>
+                <h1 id="page-title" class="text-xl font-bold md:text-2xl">Dashboard</h1>
+                <div class="flex items-center">
+                     <span id="user-info" class="hidden text-right sm:block"></span>
+                </div>
+            </header>
+            <main id="content-area" class="p-4 md:p-6"></main>
+        </div>
+    </div>
+
+    <!-- Modal Genérico -->
+    <div id="generic-modal" class="fixed inset-0 z-50 items-center justify-center hidden bg-black bg-opacity-50 modal-overlay">
+        <div class="w-11/12 max-w-4xl p-6 bg-white rounded-lg shadow-xl modal-container">
+            <div class="flex items-center justify-between pb-3 border-b">
+                <h3 id="modal-title" class="text-2xl font-bold"></h3>
+                <button id="modal-close-button" class="text-2xl">&times;</button>
+            </div>
+            <div id="modal-content" class="mt-4"></div>
+        </div>
+    </div>
+    
+    <!-- Notificação Toast -->
+    <div id="toast-notification" class="fixed z-50 px-4 py-2 text-white rounded-md shadow-lg hidden transition-opacity duration-300 top-5 right-5"></div>
+
+
+    <script type="module">
+        // --- Configuração do Supabase ---
+        const SUPABASE_URL = 'https://covthauikakxxnjotzjv.supabase.co';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNvdnRoYXVpa2FreHhuam90emp2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTYyMTg2MDcsImV4cCI6MjA3MTc5NDYwN30.L3aYq4-whaO-SBtIwkRMFuT_f16esYG5ci6QeO8s6ag';
+
+        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        let currentUser = null;
+        let currentUserProfile = null;
+        let charts = {}; // Objeto para armazenar instâncias dos gráficos
+
+        // --- Elementos do DOM ---
+        const loginPage = document.getElementById('login-page');
+        const signupPage = document.getElementById('signup-page');
+        const appPage = document.getElementById('app');
+        const loginForm = document.getElementById('login-form');
+        const signupForm = document.getElementById('signup-form');
+        const signupLink = document.getElementById('signup-link');
+        const loginLink = document.getElementById('login-link');
+        const logoutButton = document.getElementById('logout-button');
+        const userInfo = document.getElementById('user-info');
+        const navLinks = document.getElementById('nav-links');
+        const contentArea = document.getElementById('content-area');
+        const pageTitle = document.getElementById('page-title');
+        const loginError = document.getElementById('login-error');
+        const signupMessage = document.getElementById('signup-message');
+        const modal = document.getElementById('generic-modal');
+        const modalTitle = document.getElementById('modal-title');
+        const modalContent = document.getElementById('modal-content');
+        const modalCloseButton = document.getElementById('modal-close-button');
+        const sidebar = document.getElementById('sidebar');
+        const sidebarToggle = document.getElementById('sidebar-toggle');
+        const sidebarOverlay = document.getElementById('sidebar-overlay');
+
+        // --- Funções Utilitárias ---
+        const showToast = (message, isError = false) => {
+            const toast = document.getElementById('toast-notification');
+            toast.textContent = message;
+            toast.className = `fixed z-50 px-4 py-2 text-white rounded-md shadow-lg transition-opacity duration-300 top-5 right-5 ${isError ? 'bg-red-500' : 'bg-green-500'}`;
+            toast.classList.remove('hidden');
+            setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 3000);
+        };
+        
+        const openModal = (title, content) => {
+            modalTitle.textContent = title;
+            modalContent.innerHTML = content;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        const closeModal = () => {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            modalContent.innerHTML = '';
+        };
+        modalCloseButton.addEventListener('click', closeModal);
+        modal.addEventListener('click', (e) => {
+            if (e.target.classList.contains('modal-overlay')) closeModal();
+        });
+
+        // --- Funções de Navegação ---
+        const showLoginPage = () => { loginPage.style.display = 'flex'; signupPage.style.display = 'none'; appPage.style.display = 'none'; };
+        const showSignupPage = () => { loginPage.style.display = 'none'; signupPage.style.display = 'flex'; appPage.style.display = 'none'; };
+        const showAppPage = () => { loginPage.style.display = 'none'; signupPage.style.display = 'none'; appPage.style.display = 'block'; };
+        
+        // --- Lógica de Autenticação ---
+        loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            loginError.textContent = '';
+            const { error } = await supabaseClient.auth.signInWithPassword({ email: e.target.email.value, password: e.target.password.value });
+            if (error) { loginError.textContent = 'Email ou senha inválidos.'; return; }
+            checkUserSession();
+        });
+
+        signupForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            signupMessage.textContent = '';
+            const { error } = await supabaseClient.auth.signUp({ 
+                email: e.target.email.value, password: e.target.password.value,
+                options: { data: { full_name: e.target.name.value } }
+            });
+            if (error) { signupMessage.className = 'text-sm text-center text-red-500'; signupMessage.textContent = error.message; return; }
+            signupMessage.className = 'text-sm text-center text-green-500';
+            signupMessage.textContent = 'Cadastro realizado! Aguarde a aprovação do administrador.';
+            signupForm.reset();
+        });
+
+        logoutButton.addEventListener('click', async () => { await supabaseClient.auth.signOut(); showLoginPage(); });
+        signupLink.addEventListener('click', (e) => { e.preventDefault(); showSignupPage(); });
+        loginLink.addEventListener('click', (e) => { e.preventDefault(); showLoginPage(); });
+
+        // --- Gerenciamento de Sessão e UI ---
+        const checkUserSession = async () => {
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            if (session) {
+                currentUser = session.user;
+                const { data: profileData, error } = await supabaseClient.from('profiles').select('role, full_name').eq('id', currentUser.id).single();
+                if (error || !profileData) { await supabaseClient.auth.signOut(); showLoginPage(); return; }
+                if (profileData.role === 'pendente') { loginError.textContent = 'Seu acesso ainda não foi liberado.'; await supabaseClient.auth.signOut(); showLoginPage(); return; }
+                currentUserProfile = profileData;
+                setupUIForProfile(profileData.role, profileData.full_name);
+                showAppPage();
+            } else { showLoginPage(); }
+        };
+
+        const setupUIForProfile = (profile, fullName) => {
+            navLinks.innerHTML = '';
+            userInfo.innerHTML = `<p class="font-semibold">${fullName}</p><p class="text-sm text-gray-500">${profile.toUpperCase()}</p>`;
+            let links = [];
+            switch (profile) {
+                case 'ENTREGADOR': 
+                    links = [{ name: 'Registrar Retorno', id: 'registrar-retorno' }]; 
+                    break;
+                case 'LOGÍSTICA': 
+                    links = [
+                        { name: 'Registrar Retorno', id: 'registrar-retorno' },
+                        { name: 'Meus Retornos Lançados', id: 'meus-retornos' }
+                    ]; 
+                    break;
+                case 'CONFERENTE': 
+                    links = [
+                        { name: 'Registrar Retorno', id: 'registrar-retorno' },
+                        { name: 'Aprovar Retornos', id: 'aprovar-retornos' },
+                        { name: 'Conferir Retornos', id: 'conferir-retornos' }, 
+                        { name: 'Retornos Conferidos Hoje', id: 'conferidos-hoje'},
+                        { name: 'Gerenciar Equipe', id: 'gerenciar-equipe' }, 
+                        { name: 'Registrar Sobra', id: 'registrar-sobra' }
+                    ]; 
+                    break;
+                case 'ADMINISTRADOR': 
+                    links = [
+                        { name: 'Dashboard', id: 'dashboard' }, 
+                        { name: 'Rel. Re-entregas', id: 'rel-reentregas' }, 
+                        { name: 'Rel. Sobras', id: 'rel-sobras' }, 
+                        { name: 'Rel. Gerais', id: 'rel-gerais' }
+                    ]; 
+                    break;
+            }
+            links.forEach(link => { navLinks.innerHTML += `<a href="#" id="${link.id}" class="block px-4 py-2 mt-2 text-sm text-gray-300 rounded hover:bg-gray-700 hover:text-white">${link.name}</a>`; });
+            addNavEventListeners();
+            if(links.length > 0) document.getElementById(links[0].id).click();
+        };
+        
+        const loadContent = (pageId) => {
+            pageTitle.textContent = document.getElementById(pageId)?.textContent || 'Página';
+            contentArea.innerHTML = `<div class="flex justify-center items-center p-10"><div class="loader"></div></div>`;
+            switch(pageId) {
+                case 'registrar-retorno': renderRegistrarRetorno(); break;
+                case 'aprovar-retornos': renderAprovarRetornos(); break;
+                case 'meus-retornos': renderMeusRetornos(); break;
+                case 'conferir-retornos': renderConferirRetornos(); break;
+                case 'conferidos-hoje': renderConferidosHoje(); break;
+                case 'gerenciar-equipe': renderGerenciarEquipe(); break;
+                case 'registrar-sobra': renderRegistrarSobra(); break;
+                case 'dashboard': renderDashboard(); break;
+                case 'rel-sobras': renderRelatorioSobras(); break;
+                case 'rel-gerais': renderRelatorioGeral(); break;
+                default: contentArea.innerHTML = `<div class="p-4 bg-white rounded-lg shadow"><h2>Bem-vindo ao Sistema REI</h2></div>`;
+            }
+        };
+        
+        const addNavEventListeners = () => {
+            navLinks.querySelectorAll('a').forEach(link => {
+                link.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    navLinks.querySelectorAll('a').forEach(l => l.classList.remove('bg-gray-900', 'text-white'));
+                    e.target.classList.add('bg-gray-900', 'text-white');
+                    loadContent(e.target.id);
+                    if (!sidebar.classList.contains('lg:translate-x-0')) {
+                        toggleSidebar();
+                    }
+                });
+            });
+        };
+
+        const toggleSidebar = () => {
+            sidebar.classList.toggle('-translate-x-full');
+            sidebarOverlay.classList.toggle('hidden');
+        };
+        sidebarToggle.addEventListener('click', toggleSidebar);
+        sidebarOverlay.addEventListener('click', toggleSidebar);
+
+        // --- LÓGICA: REGISTRAR RETORNO ---
+        const renderRegistrarRetorno = () => {
+            contentArea.innerHTML = `
+                <div class="p-4 sm:p-8 bg-white rounded-lg shadow-lg">
+                    <div class="mb-6"><h2 class="text-xl font-bold">Buscar Nota Fiscal</h2><p class="text-gray-600">Digite o número da NF para iniciar o retorno.</p></div>
+                    <div class="flex flex-col sm:flex-row items-center space-y-2 sm:space-y-0 sm:space-x-2">
+                        <input type="number" id="nf-search-input" class="block w-full px-4 py-2 border rounded-md focus:border-blue-500 focus:outline-none focus:ring" placeholder="Número da NF">
+                        <button id="nf-search-button" class="w-full sm:w-auto px-6 py-2 font-medium text-white bg-blue-600 rounded-md hover:bg-blue-500">Buscar</button>
+                    </div>
+                    <div id="nf-result-container" class="mt-8"></div>
+                </div>`;
+            document.getElementById('nf-search-button').addEventListener('click', handleNfSearch);
+        };
+
+        const handleNfSearch = async () => {
+            const nfNumber = document.getElementById('nf-search-input').value;
+            const resultContainer = document.getElementById('nf-result-container');
+            if (!nfNumber) { resultContainer.innerHTML = `<p class="text-red-500">Digite um número de NF.</p>`; return; }
+            resultContainer.innerHTML = `<div class="flex justify-center"><div class="loader"></div></div>`;
+
+            let { data: nfData } = await supabaseClient.from('notas_fiscais').select(`*, clientes(*), vendedores(*), itens_nota_fiscal(*, produtos(*))`).eq('numero_nf', nfNumber).single();
+            if (!nfData) {
+                try {
+                    const body = { "codigo_nota_fiscal": String(nfNumber) };
+                    const response = await fetch('https://automacao.sistemaforcatotal.com.br/webhook/65268dcb-ef53-44cb-9f74-bea7de78125f', { 
+                        method: 'POST', 
+                        headers: { 'Content-Type': 'application/json' }, 
+                        body: JSON.stringify(body)
+                    });
+                    if (!response.ok) throw new Error('Network response was not ok');
+                    const webhookResponse = await response.json();
+                    
+                    const webhookData = Array.isArray(webhookResponse) ? webhookResponse[0] : webhookResponse;
+
+                    if (webhookData && webhookData.data && webhookData.data.nota_fiscal) {
+                        nfData = await saveWebhookDataToSupabase(webhookData.data);
+                    } else { 
+                        const errorMessage = webhookData?.message || 'NF não encontrada ou resposta inválida do serviço.';
+                        resultContainer.innerHTML = `<p class="text-red-500">${errorMessage}</p>`; 
+                        return; 
+                    }
+                } catch (e) { 
+                    console.error("Erro no fetch do webhook:", e);
+                    resultContainer.innerHTML = `<p class="text-red-500">Erro de comunicação com o serviço.</p>`; 
+                    return; 
+                }
+            }
+            
+            if (nfData) {
+                renderNfDetails(nfData);
+            }
+        };
+
+        const saveWebhookDataToSupabase = async (data) => {
+            const { nota_fiscal, cliente, itens } = data;
+            const { vendedor, carregamento } = nota_fiscal;
+            
+            await supabaseClient.from('vendedores').upsert({ id: vendedor.codigo, nome: vendedor.nome });
+            await supabaseClient.from('clientes').upsert({ id: cliente.codigo, nome: cliente.nome, cidade: cliente.endereco.cidade, estado: cliente.endereco.estado, praca: cliente.endereco.praca.nome });
+            await supabaseClient.from('produtos').upsert(itens.map(item => ({ id: item.codigo, descricao: item.descricao, embalagem: item.embalagem })));
+            
+            const { data: savedNf } = await supabaseClient.from('notas_fiscais').upsert({ 
+                id: nota_fiscal.codigo, 
+                numero_nf: nota_fiscal.numero, 
+                serie_nf: nota_fiscal.serie, 
+                data_emissao: nota_fiscal.data_emissao, 
+                cliente_id: cliente.codigo, 
+                vendedor_id: vendedor.codigo, 
+                ultimo_status_entrega: nota_fiscal.ultimo_status_entrega,
+                data_fechamento: carregamento?.data_fechamento,
+                nome_motorista: carregamento?.nome_motorista
+            }).select().single();
+
+            await supabaseClient.from('itens_nota_fiscal').insert(itens.map(item => ({ nota_fiscal_id: savedNf.id, produto_id: item.codigo, sequencia: item.sequencia, quantidade: item.quantidade, preco_unitario: item.preco_unitario })));
+            const { data: fullNfData } = await supabaseClient.from('notas_fiscais').select('*, clientes(*), vendedores(*), itens_nota_fiscal(*, produtos(*))').eq('id', savedNf.id).single();
+            return fullNfData;
+        };
+
+        const renderNfDetails = async (nfData) => {
+            const resultContainer = document.getElementById('nf-result-container');
+            const dataFechamentoFormatada = nfData.data_fechamento ? new Date(nfData.data_fechamento).toLocaleDateString('pt-BR') : 'N/A';
+            const statusClass = nfData.ultimo_status_entrega === 'ENTREGUE' ? 'text-green-600' : 'text-yellow-600';
+
+            const { data: motivos, error: motivosError } = await supabaseClient.from('motivos_retorno').select('*').eq('ativo', true);
+            if (motivosError) { showToast('Erro ao carregar motivos de retorno.', true); return; }
+            const motivosOptions = motivos.map(m => `<option value="${m.id}">${m.descricao}</option>`).join('');
+
+            const { data: equipe, error: equipeError } = await supabaseClient.from('equipe').select('*');
+            if (equipeError) { showToast('Erro ao carregar equipe.', true); return; }
+            const motoristas = equipe.filter(m => m.funcao === 'Motorista');
+            const ajudantes = equipe.filter(m => m.funcao === 'Ajudante');
+            const motoristasOptions = motoristas.map(m => `<option value="${m.id}">${m.nome}</option>`).join('');
+            const ajudantesOptions = ajudantes.map(m => `<option value="${m.id}">${m.nome}</option>`).join('');
+
+            let itemsHtml = nfData.itens_nota_fiscal.map(item => `
+                <tr class="border-b" data-item-id="${item.id}" data-produto-id="${item.produtos.id}">
+                    <td class="p-2">${item.produtos.id} - ${item.produtos.descricao}</td>
+                    <td class="p-2 text-center">${item.quantidade} ${item.produtos.embalagem}</td>
+                    <td class="p-2"><input type="number" step="any" class="w-24 p-1 border rounded qtd-devolvida" placeholder="Qtd." min="0" max="${item.quantidade}"></td>
+                </tr>`).join('');
+
+            resultContainer.innerHTML = `
+                <form id="retorno-form" data-nf-id="${nfData.id}" data-status-entrega="${nfData.ultimo_status_entrega}" data-fechamento="${nfData.data_fechamento || ''}">
+                    <div class="p-4 border rounded-md">
+                        <h3 class="text-lg font-bold">Detalhes da Nota Fiscal</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4 text-sm">
+                            <div><strong>Cliente:</strong><br>${nfData.clientes.nome}</div>
+                            <div><strong>NF:</strong><br>${nfData.numero_nf}</div>
+                            <div><strong>Vendedor:</strong><br>${nfData.vendedores.nome}</div>
+                            <div><strong>Emissão:</strong><br>${new Date(nfData.data_emissao).toLocaleDateString('pt-BR')}</div>
+                            <div><strong>Status Entrega:</strong><br><span class="font-semibold ${statusClass}">${nfData.ultimo_status_entrega || 'N/A'}</span></div>
+                            <div><strong>Motorista NF:</strong><br>${nfData.nome_motorista || 'N/A'}</div>
+                            <div><strong>Fech. Carga:</strong><br>${dataFechamentoFormatada}</div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6 border-t pt-4">
+                            <div>
+                                <label for="data-retorno" class="block mb-2 text-sm font-bold">Data do Retorno</label>
+                                <input type="date" id="data-retorno" required class="w-full p-2 border rounded-md">
+                            </div>
+                             <div>
+                                <label for="motorista-select" class="block mb-2 text-sm font-bold">Motorista do Retorno</label>
+                                <select id="motorista-select" required class="w-full p-2 border rounded-md">
+                                    <option value="">Selecione um motorista...</option>
+                                    ${motoristasOptions}
+                                </select>
+                            </div>
+                            <div>
+                                <label for="ajudante-select" class="block mb-2 text-sm font-bold">Ajudante do Retorno</label>
+                                <select id="ajudante-select" required class="w-full p-2 border rounded-md">
+                                    <option value="">Selecione um ajudante...</option>
+                                    ${ajudantesOptions}
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="flex justify-between items-center mt-6 mb-2">
+                            <h4 class="font-bold">Itens para Retorno</h4>
+                            <button type="button" id="devolver-total-btn" class="px-4 py-1 text-sm font-medium text-white bg-orange-500 rounded-md hover:bg-orange-600">Devolver Total</button>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm">
+                                <thead class="text-xs text-gray-700 uppercase bg-gray-50"><tr><th class="p-2">Produto</th><th class="p-2 text-center">Qtd. Nota</th><th class="p-2">Qtd. Devolvida</th></tr></thead>
+                                <tbody>${itemsHtml}</tbody>
+                            </table>
+                        </div>
+                        <div class="mt-6">
+                            <label for="motivo-retorno-select" class="block mb-2 text-sm font-bold">Motivo do Retorno</label>
+                            <select id="motivo-retorno-select" required class="w-full p-2 border rounded-md">
+                                <option value="">Selecione um motivo...</option>
+                                ${motivosOptions}
+                            </select>
+                        </div>
+                        <div class="mt-4">
+                            <label for="retorno-observacao" class="block mb-2 text-sm font-bold">Observação</label>
+                            <textarea id="retorno-observacao" class="w-full p-2 border rounded-md" rows="3" placeholder="Adicione uma observação, se necessário..."></textarea>
+                        </div>
+                        <div class="flex justify-end mt-6"><button type="submit" class="px-6 py-2 font-medium text-white bg-green-600 rounded-md hover:bg-green-500">Registrar Retorno</button></div>
+                    </div>
+                </form>`;
+            
+            document.getElementById('data-retorno').value = new Date().toISOString().split('T')[0];
+            document.getElementById('retorno-form').addEventListener('submit', handleRegisterReturn);
+            document.getElementById('devolver-total-btn').addEventListener('click', () => {
+                document.querySelectorAll('.qtd-devolvida').forEach(input => {
+                    input.value = input.max;
+                });
+            });
+        };
+
+        const handleRegisterReturn = async (e) => {
+            e.preventDefault();
+            const form = e.target;
+            const nota_fiscal_id = form.dataset.nfId;
+            const ultimo_status_entrega = form.dataset.statusEntrega;
+            const data_fechamento = form.dataset.fechamento ? form.dataset.fechamento : null;
+            const data_retorno = document.getElementById('data-retorno').value;
+            const motivo_retorno_id = document.getElementById('motivo-retorno-select').value;
+            const observacao = document.getElementById('retorno-observacao').value;
+            const motorista_id = document.getElementById('motorista-select').value;
+            const ajudante_id = document.getElementById('ajudante-select').value;
+
+            if (!data_retorno) { showToast('Por favor, informe a data do retorno.', true); return; }
+            if (!motivo_retorno_id) { showToast('Por favor, selecione um motivo para o retorno.', true); return; }
+            if (!motorista_id) { showToast('Por favor, selecione o motorista.', true); return; }
+            if (!ajudante_id) { showToast('Por favor, selecione o ajudante.', true); return; }
+
+            const itensParaRetornar = [];
+            form.querySelectorAll('tbody tr').forEach(row => {
+                const quantidade_devolvida = parseFloat(row.querySelector('.qtd-devolvida').value);
+                if (quantidade_devolvida > 0) {
+                    itensParaRetornar.push({
+                        produto_id: row.dataset.produtoId,
+                        quantidade_devolvida: quantidade_devolvida
+                    });
+                }
+            });
+
+            if (itensParaRetornar.length === 0) { showToast('Nenhum item com quantidade devolvida.', true); return; }
+
+            const { data: retorno, error: retornoError } = await supabaseClient.from('retornos').insert({ 
+                nota_fiscal_id, 
+                ultimo_status_entrega, 
+                usuario_registro_id: currentUser.id,
+                motivo_retorno_id,
+                observacao,
+                motorista_id,
+                ajudante_id,
+                data_fechamento,
+                data_retorno
+            }).select().single();
+
+            if (retornoError) { 
+                showToast('Erro ao criar registro de retorno.', true); 
+                console.error('Erro Supabase:', retornoError); 
+                return; 
+            }
+
+            const itensComRetornoId = itensParaRetornar.map(item => ({ ...item, retorno_id: retorno.id }));
+            const { error: itensError } = await supabaseClient.from('itens_retornados').insert(itensComRetornoId);
+            if (itensError) { showToast('Erro ao salvar itens do retorno.', true); console.error(itensError); return; }
+
+            showToast('Retorno registrado com sucesso!');
+            renderRegistrarRetorno();
+        };
+
+        // --- LÓGICA: APROVAR RETORNOS (LOGÍSTICA / CONFERENTE) ---
+        const renderAprovarRetornos = async () => {
+            contentArea.innerHTML = `<div class="p-8 bg-white rounded-lg shadow-lg"><h2 class="text-xl font-bold mb-4">Retornos Pendentes de Aprovação</h2><div id="retornos-list"></div></div>`;
+            const listContainer = document.getElementById('retornos-list');
+            
+            const { data, error } = await supabaseClient.from('retornos').select(`*, notas_fiscais(numero_nf, clientes(nome))`).eq('status', 'Pendente Aprovação Supervisor');
+            if (error) { listContainer.innerHTML = `<p class="text-red-500">Erro ao buscar retornos.</p>`; return; }
+            if (data.length === 0) { listContainer.innerHTML = `<p class="text-gray-500">Nenhum retorno pendente de aprovação.</p>`; return; }
+
+            listContainer.innerHTML = `
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-gray-50"><tr><th class="p-2"># Retorno</th><th class="p-2">NF</th><th class="p-2">Cliente</th><th class="p-2">Data</th><th class="p-2">Ação</th></tr></thead>
+                        <tbody>${data.map(r => `
+                            <tr class="border-b">
+                                <td class="p-2">${r.id}</td>
+                                <td class="p-2">${r.notas_fiscais?.numero_nf || 'N/A'}</td>
+                                <td class="p-2">${r.notas_fiscais?.clientes?.nome || 'N/A'}</td>
+                                <td class="p-2">${new Date(r.data_registro).toLocaleDateString('pt-BR')}</td>
+                                <td class="p-2"><button class="analisar-btn text-blue-500 hover:underline" data-retorno-id="${r.id}">Analisar</button></td>
+                            </tr>`).join('')}
+                        </tbody>
+                    </table>
+                </div>`;
+            document.querySelectorAll('.analisar-btn').forEach(btn => btn.addEventListener('click', (e) => openAprovacaoModal(e.target.dataset.retornoId)));
+        };
+
+        const openAprovacaoModal = async (retornoId) => {
+            const { data: retorno, error } = await supabaseClient.from('retornos')
+                .select(`
+                    *,
+                    notas_fiscais(*, clientes(*)),
+                    motivos_retorno(*),
+                    itens_retornados(*, produtos(*)),
+                    motorista:equipe!retornos_motorista_id_fkey(*),
+                    ajudante:equipe!retornos_ajudante_id_fkey(*)
+                `)
+                .eq('id', retornoId)
+                .single();
+
+            if(error) { showToast('Erro ao carregar detalhes do retorno.', true); console.error(error); return; }
+
+            const itemsHtml = retorno.itens_retornados.map(item => `
+                <tr class="border-b">
+                    <td class="p-2">${item.produtos.descricao}</td>
+                    <td class="p-2 text-center">${item.quantidade_devolvida}</td>
+                </tr>`).join('');
+
+            const modalHtml = `
+                <div class="space-y-4 text-sm">
+                    <p><strong>Cliente:</strong> ${retorno.notas_fiscais.clientes.nome}</p>
+                    <p><strong>Motivo:</strong> ${retorno.motivos_retorno.descricao}</p>
+                    <p><strong>Motorista:</strong> ${retorno.motorista.nome}</p>
+                    <p><strong>Ajudante:</strong> ${retorno.ajudante.nome}</p>
+                    ${retorno.observacao ? `<p><strong>Observação:</strong> ${retorno.observacao}</p>` : ''}
+                    
+                    <h4 class="font-bold pt-2 border-t">Itens</h4>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm">
+                            <thead class="bg-gray-50"><tr><th class="p-2">Produto</th><th class="p-2 text-center">Qtd. Devolvida</th></tr></thead>
+                            <tbody>${itemsHtml}</tbody>
+                        </table>
+                    </div>
+                    
+                    <div class="pt-4 border-t">
+                        <label for="motivo-rejeicao" class="block mb-2 font-bold">Motivo da Rejeição (se aplicável)</label>
+                        <textarea id="motivo-rejeicao" class="w-full p-2 border rounded-md" rows="3"></textarea>
+                    </div>
+
+                    <div class="flex justify-end space-x-4 mt-6">
+                        <button id="rejeitar-btn" class="px-6 py-2 font-medium text-white bg-red-600 rounded-md hover:bg-red-500">Rejeitar</button>
+                        <button id="aprovar-btn" class="px-6 py-2 font-medium text-white bg-green-600 rounded-md hover:bg-green-500">Aprovar</button>
+                    </div>
+                </div>
+            `;
+            openModal(`Análise do Retorno #${retornoId}`, modalHtml);
+            document.getElementById('aprovar-btn').addEventListener('click', () => handleAprovarRetorno(retornoId));
+            document.getElementById('rejeitar-btn').addEventListener('click', () => handleRejeitarRetorno(retornoId));
+        };
+
+        const handleAprovarRetorno = async (retornoId) => {
+            const { error } = await supabaseClient.from('retornos').update({ status: 'Pendente Recebimento' }).eq('id', retornoId);
+            if (error) { showToast('Erro ao aprovar retorno.', true); return; }
+            showToast('Retorno aprovado com sucesso!');
+            closeModal();
+            renderAprovarRetornos();
+        };
+
+        const handleRejeitarRetorno = async (retornoId) => {
+            const motivo_rejeicao = document.getElementById('motivo-rejeicao').value;
+            if (!motivo_rejeicao) { showToast('O motivo da rejeição é obrigatório.', true); return; }
+            
+            const { error } = await supabaseClient.from('retornos').update({ status: 'Rejeitado Supervisor', motivo_rejeicao }).eq('id', retornoId);
+            if (error) { showToast('Erro ao rejeitar retorno.', true); return; }
+            showToast('Retorno rejeitado com sucesso!');
+            closeModal();
+            renderAprovarRetornos();
+        };
+
+        // --- LÓGICA: MEUS RETORNOS (LOGÍSTICA) ---
+        const renderMeusRetornos = async () => {
+            contentArea.innerHTML = `<div class="p-8 bg-white rounded-lg shadow-lg"><h2 class="text-xl font-bold mb-4">Meus Retornos Lançados</h2><div id="retornos-list"></div></div>`;
+            const listContainer = document.getElementById('retornos-list');
+            
+            const { data, error } = await supabaseClient.from('retornos')
+                .select(`*, notas_fiscais(numero_nf, clientes(nome)), motivos_retorno(descricao)`)
+                .eq('usuario_registro_id', currentUser.id);
+
+            if (error) { listContainer.innerHTML = `<p class="text-red-500">Erro ao buscar retornos.</p>`; return; }
+            if (data.length === 0) { listContainer.innerHTML = `<p class="text-gray-500">Você ainda não registrou nenhum retorno.</p>`; return; }
+
+            listContainer.innerHTML = `
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-gray-50"><tr><th class="p-2">#</th><th class="p-2">NF</th><th class="p-2">Cliente</th><th class="p-2">Data</th><th class="p-2">Status</th></tr></thead>
+                        <tbody>${data.map(r => `
+                            <tr class="border-b">
+                                <td class="p-2">${r.id}</td>
+                                <td class="p-2">${r.notas_fiscais?.numero_nf || 'N/A'}</td>
+                                <td class="p-2">${r.notas_fiscais?.clientes?.nome || 'N/A'}</td>
+                                <td class="p-2">${new Date(r.data_registro).toLocaleDateString('pt-BR')}</td>
+                                <td class="p-2">${r.status}</td>
+                            </tr>`).join('')}
+                        </tbody>
+                    </table>
+                </div>`;
+        };
+
+        // --- LÓGICA: CONFERIR RETORNOS (CONFERENTE) ---
+        const renderConferirRetornos = async () => {
+            contentArea.innerHTML = `<div class="p-8 bg-white rounded-lg shadow-lg"><h2 class="text-xl font-bold mb-4">Retornos Pendentes de Recebimento</h2><div id="retornos-list"></div></div>`;
+            const listContainer = document.getElementById('retornos-list');
+            
+            const { data, error } = await supabaseClient.from('retornos').select(`*, notas_fiscais(numero_nf, clientes(nome))`).eq('status', 'Pendente Recebimento');
+            if (error) { listContainer.innerHTML = `<p class="text-red-500">Erro ao buscar retornos.</p>`; return; }
+            if (data.length === 0) { listContainer.innerHTML = `<p class="text-gray-500">Nenhum retorno pendente no momento.</p>`; return; }
+
+            listContainer.innerHTML = `
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-gray-50"><tr><th class="p-2"># Retorno</th><th class="p-2">NF</th><th class="p-2">Cliente</th><th class="p-2">Data</th><th class="p-2">Ação</th></tr></thead>
+                        <tbody>${data.map(r => `
+                            <tr class="border-b">
+                                <td class="p-2">${r.id}</td>
+                                <td class="p-2">${r.notas_fiscais?.numero_nf || 'Avulso'}</td>
+                                <td class="p-2">${r.notas_fiscais?.clientes?.nome || 'N/A'}</td>
+                                <td class="p-2">${new Date(r.data_registro).toLocaleDateString('pt-BR')}</td>
+                                <td class="p-2"><button class="conferir-btn text-blue-500 hover:underline" data-retorno-id="${r.id}">Conferir</button></td>
+                            </tr>`).join('')}
+                        </tbody>
+                    </table>
+                </div>`;
+            document.querySelectorAll('.conferir-btn').forEach(btn => btn.addEventListener('click', (e) => openConferenciaModal(e.target.dataset.retornoId)));
+        };
+
+        const openConferenciaModal = async (retornoId) => {
+            const { data: retorno, error } = await supabaseClient.from('itens_retornados').select(`*, produtos(*)`).eq('retorno_id', retornoId);
+            if(error) { showToast('Erro ao carregar itens do retorno.', true); return; }
+            
+            const itemsHtml = retorno.map(item => `
+                <tr class="border-b" data-item-retornado-id="${item.id}">
+                    <td class="p-2">${item.produtos.descricao}</td>
+                    <td class="p-2 text-center">${item.quantidade_devolvida}</td>
+                    <td class="p-2"><input type="number" step="any" class="w-24 p-1 border rounded qtd-conferida" value="${item.quantidade_devolvida}" min="0"></td>
+                </tr>`).join('');
+            
+            const modalHtml = `
+                <form id="conferencia-form" data-retorno-id="${retornoId}">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm">
+                            <thead class="bg-gray-50"><tr><th class="p-2">Produto</th><th class="p-2 text-center">Qtd. Devolvida</th><th class="p-2">Qtd. Conferida</th></tr></thead>
+                            <tbody>${itemsHtml}</tbody>
+                        </table>
+                    </div>
+                    <div class="flex items-center justify-between mt-6">
+                        <label class="flex items-center"><input type="checkbox" id="reentrega-check" class="mr-2"> Marcar para Re-entrega</label>
+                        <button type="submit" class="px-6 py-2 font-medium text-white bg-green-600 rounded-md hover:bg-green-500">Salvar Conferência</button>
+                    </div>
+                </form>`;
+            openModal(`Conferência do Retorno #${retornoId}`, modalHtml);
+            document.getElementById('conferencia-form').addEventListener('submit', handleSaveConferencia);
+        };
+        
+        const handleSaveConferencia = async (e) => {
+            e.preventDefault();
+            const form = e.target;
+            const retornoId = form.dataset.retornoId;
+            let hasDivergence = false;
+
+            const updatePromises = [];
+            form.querySelectorAll('tbody tr').forEach(row => {
+                const id = row.dataset.itemRetornadoId;
+                const quantidade_conferida = parseFloat(row.querySelector('.qtd-conferida').value);
+                const qtdDevolvidaCell = row.cells[1].textContent;
+                if (quantidade_conferida !== parseFloat(qtdDevolvidaCell)) hasDivergence = true;
+                updatePromises.push(supabaseClient.from('itens_retornados').update({ quantidade_conferida }).eq('id', id));
+            });
+
+            await Promise.all(updatePromises);
+
+            const newStatus = hasDivergence ? 'Conferido com Divergência' : 'Conferido OK';
+            const re_entrega = document.getElementById('reentrega-check').checked;
+            
+            await supabaseClient.from('retornos').update({ 
+                status: newStatus, 
+                re_entrega,
+                usuario_conferencia_id: currentUser.id,
+                data_conferencia: new Date().toISOString()
+            }).eq('id', retornoId);
+
+            showToast('Conferência salva com sucesso!');
+            closeModal();
+            renderConferirRetornos();
+        };
+
+        // --- LÓGICA: RETORNOS CONFERIDOS HOJE (CONFERENTE) ---
+        const renderConferidosHoje = async () => {
+            contentArea.innerHTML = `<div class="p-8 bg-white rounded-lg shadow-lg"><h2 class="text-xl font-bold mb-4">Retornos Conferidos Hoje</h2><div id="retornos-list"></div></div>`;
+            const listContainer = document.getElementById('retornos-list');
+
+            const today = new Date();
+            const startOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate()).toISOString();
+            const endOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1).toISOString();
+
+            const { data, error } = await supabaseClient.from('retornos')
+                .select(`*, notas_fiscais(numero_nf, clientes(nome))`)
+                .eq('usuario_conferencia_id', currentUser.id)
+                .gte('data_conferencia', startOfDay)
+                .lt('data_conferencia', endOfDay);
+            
+            if (error) { listContainer.innerHTML = `<p class="text-red-500">Erro ao buscar retornos.</p>`; return; }
+            if (data.length === 0) { listContainer.innerHTML = `<p class="text-gray-500">Nenhum retorno conferido por você hoje.</p>`; return; }
+
+            listContainer.innerHTML = `
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-gray-50"><tr><th class="p-2">#</th><th class="p-2">NF</th><th class="p-2">Cliente</th><th class="p-2">Status</th><th class="p-2">Hora</th></tr></thead>
+                        <tbody>${data.map(r => `
+                            <tr class="border-b">
+                                <td class="p-2">${r.id}</td>
+                                <td class="p-2">${r.notas_fiscais?.numero_nf || 'N/A'}</td>
+                                <td class="p-2">${r.notas_fiscais?.clientes?.nome || 'N/A'}</td>
+                                <td class="p-2">${r.status}</td>
+                                <td class="p-2">${new Date(r.data_conferencia).toLocaleTimeString('pt-BR')}</td>
+                            </tr>`).join('')}
+                        </tbody>
+                    </table>
+                </div>`;
+        };
+
+        // --- LÓGICA: GERENCIAR EQUIPE (CONFERENTE) ---
+        const renderGerenciarEquipe = async () => {
+            contentArea.innerHTML = `
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-1 p-8 bg-white rounded-lg shadow-lg">
+                        <h2 class="text-xl font-bold mb-4">Novo Membro</h2>
+                        <form id="equipe-form" class="space-y-4">
+                            <div><label>Nome</label><input id="equipe-nome" type="text" required class="w-full p-2 border rounded mt-1"></div>
+                            <div><label>Função</label><select id="equipe-funcao" class="w-full p-2 border rounded mt-1"><option>Motorista</option><option>Ajudante</option></select></div>
+                            <button type="submit" class="w-full px-6 py-2 font-medium text-white bg-blue-600 rounded-md hover:bg-blue-500">Adicionar</button>
+                        </form>
+                    </div>
+                    <div class="lg:col-span-2 p-8 bg-white rounded-lg shadow-lg">
+                        <h2 class="text-xl font-bold mb-4">Equipe Cadastrada</h2>
+                        <div id="equipe-list" class="overflow-x-auto"></div>
+                    </div>
+                </div>`;
+            document.getElementById('equipe-form').addEventListener('submit', handleAddEquipe);
+            loadEquipeList();
+        };
+
+        const loadEquipeList = async () => {
+            const listContainer = document.getElementById('equipe-list');
+            const { data, error } = await supabaseClient.from('equipe').select('*');
+            if(error) { listContainer.innerHTML = `<p class="text-red-500">Erro ao carregar equipe.</p>`; return; }
+            listContainer.innerHTML = `
+                <table class="w-full text-sm">
+                    <thead class="bg-gray-50"><tr><th class="p-2 text-left">Nome</th><th class="p-2 text-left">Função</th></tr></thead>
+                    <tbody>${data.map(m => `<tr class="border-b"><td class="p-2">${m.nome}</td><td class="p-2">${m.funcao}</td></tr>`).join('')}</tbody>
+                </table>`;
+        };
+        
+        const handleAddEquipe = async (e) => {
+            e.preventDefault();
+            const nome = document.getElementById('equipe-nome').value;
+            const funcao = document.getElementById('equipe-funcao').value;
+            if (!nome) { showToast('O nome é obrigatório.', true); return; }
+            const { error } = await supabaseClient.from('equipe').insert({ nome, funcao });
+            if(error) { showToast('Erro ao adicionar membro.', true); return; }
+            showToast('Membro adicionado!');
+            document.getElementById('equipe-form').reset();
+            loadEquipeList();
+        };
+
+        // --- LÓGICA: REGISTRAR SOBRA (CONFERENTE) ---
+        const renderRegistrarSobra = async () => {
+            const { data: equipe, error: equipeError } = await supabaseClient.from('equipe').select('*');
+            if (equipeError) { showToast('Erro ao carregar equipe.', true); return; }
+            const motoristas = equipe.filter(m => m.funcao === 'Motorista');
+            const ajudantes = equipe.filter(m => m.funcao === 'Ajudante');
+            const motoristasOptions = motoristas.map(m => `<option value="${m.id}">${m.nome}</option>`).join('');
+            const ajudantesOptions = ajudantes.map(m => `<option value="${m.id}">${m.nome}</option>`).join('');
+
+             contentArea.innerHTML = `
+                <div class="p-8 bg-white rounded-lg shadow-lg">
+                    <h2 class="text-xl font-bold mb-4">Registrar Sobra de Mercadoria</h2>
+                    <form id="sobra-form" class="space-y-4">
+                        <div>
+                            <label for="sobra-carregamento" class="block mb-2 text-sm font-bold">Número do Carregamento</label>
+                            <input type="number" id="sobra-carregamento" required class="w-full p-2 border rounded-md">
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label for="sobra-motorista" class="block mb-2 text-sm font-bold">Motorista</label>
+                                <select id="sobra-motorista" required class="w-full p-2 border rounded-md">
+                                    <option value="">Selecione um motorista...</option>
+                                    ${motoristasOptions}
+                                </select>
+                            </div>
+                            <div>
+                                <label for="sobra-ajudante" class="block mb-2 text-sm font-bold">Ajudante</label>
+                                <select id="sobra-ajudante" required class="w-full p-2 border rounded-md">
+                                    <option value="">Selecione um ajudante...</option>
+                                    ${ajudantesOptions}
+                                </select>
+                            </div>
+                        </div>
+                        <h3 class="text-lg font-bold pt-4 border-t">Itens da Sobra</h3>
+                        <div id="sobra-itens-container" class="space-y-4"></div>
+                        <button type="button" id="add-sobra-item-btn" class="text-sm text-blue-500 hover:underline">+ Adicionar item</button>
+                        <div>
+                            <label for="sobra-obs" class="block mb-2 text-sm font-bold">Observações</label>
+                            <textarea id="sobra-obs" class="w-full p-2 border rounded"></textarea>
+                        </div>
+                        <div class="flex justify-end mt-6">
+                            <button type="submit" class="px-6 py-2 font-medium text-white bg-green-600 rounded-md hover:bg-green-500">Registrar Sobra</button>
+                        </div>
+                    </form>
+                </div>`;
+            document.getElementById('add-sobra-item-btn').addEventListener('click', addSobraItemRow);
+            document.getElementById('sobra-form').addEventListener('submit', handleSaveSobra);
+            addSobraItemRow(); // Adiciona a primeira linha
+        };
+
+        const addSobraItemRow = () => {
+            const container = document.getElementById('sobra-itens-container');
+            const row = document.createElement('div');
+            row.className = 'grid grid-cols-12 gap-2 items-center sobra-item-row';
+            row.innerHTML = `
+                <div class="col-span-8 sm:col-span-3">
+                    <input type="number" class="w-full p-2 border rounded product-code-input" placeholder="Cód. Produto" required>
+                </div>
+                <div class="col-span-4 sm:col-span-1">
+                     <button type="button" class="p-2 w-full text-white bg-blue-500 rounded hover:bg-blue-600 search-product-btn">?</button>
+                </div>
+                <div class="col-span-12 sm:col-span-5 text-sm product-description text-gray-600 truncate">...</div>
+                <div class="col-span-8 sm:col-span-2">
+                    <input type="number" step="any" class="w-full p-2 border rounded" placeholder="Qtd." min="0" required>
+                </div>
+                <div class="col-span-4 sm:col-span-1">
+                    <button type="button" class="text-red-500 remove-sobra-item-btn">Remover</button>
+                </div>
+            `;
+            container.appendChild(row);
+            row.querySelector('.remove-sobra-item-btn').addEventListener('click', () => row.remove());
+            row.querySelector('.search-product-btn').addEventListener('click', handleProductSearch);
+        };
+
+        const handleProductSearch = async (e) => {
+            const row = e.target.closest('.sobra-item-row');
+            const input = row.querySelector('.product-code-input');
+            const descriptionContainer = row.querySelector('.product-description');
+            const productCode = input.value;
+
+            if (!productCode) {
+                showToast('Digite o código do produto.', true);
+                return;
+            }
+
+            descriptionContainer.innerHTML = `<div class="loader small-loader"></div>`;
+            
+            try {
+                const response = await fetch('https://automacao.sistemaforcatotal.com.br/webhook/8a31cd3c-ecf7-42d0-aef1-e9e5a0f983bc', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ "codigo_produto": productCode })
+                });
+
+                if (!response.ok) throw new Error('Produto não encontrado');
+                const result = await response.json();
+
+                if (result.status === 'success' && result.data.produto) {
+                    const produto = result.data.produto;
+                    descriptionContainer.textContent = `${produto.nome} (${produto.unidade})`;
+                    row.dataset.produtoId = produto.codigo;
+                    // Salva o produto no banco para otimizar buscas futuras
+                    await supabaseClient.from('produtos').upsert({ id: produto.codigo, descricao: produto.nome, embalagem: produto.unidade });
+                } else {
+                    descriptionContainer.textContent = 'Produto não encontrado.';
+                    delete row.dataset.produtoId;
+                }
+            } catch (error) {
+                console.error('Erro ao buscar produto:', error);
+                descriptionContainer.textContent = 'Erro na busca.';
+                delete row.dataset.produtoId;
+            }
+        };
+        
+        const handleSaveSobra = async (e) => {
+            e.preventDefault();
+            const carregamento_numero = document.getElementById('sobra-carregamento').value;
+            const motorista_id = document.getElementById('sobra-motorista').value;
+            const ajudante_id = document.getElementById('sobra-ajudante').value;
+            const observacao = document.getElementById('sobra-obs').value;
+
+            if(!carregamento_numero || !motorista_id || !ajudante_id) {
+                showToast('Preencha o carregamento, motorista e ajudante.', true);
+                return;
+            }
+
+            const itens = [];
+            document.querySelectorAll('.sobra-item-row').forEach(row => {
+                const produto_id = row.dataset.produtoId;
+                const quantidade = row.querySelector('input[type="number"]:not(.product-code-input)').value;
+                if(produto_id && quantidade) {
+                    itens.push({ produto_id, quantidade });
+                }
+            });
+            if(itens.length === 0) { showToast('Adicione e valide pelo menos um item.', true); return; }
+
+            const { data: sobra, error: sobraError } = await supabaseClient.from('sobras').insert({ 
+                usuario_registro_id: currentUser.id, 
+                observacao,
+                carregamento_numero,
+                motorista_id,
+                ajudante_id
+            }).select().single();
+            if(sobraError) { showToast('Erro ao registrar sobra.', true); console.error(sobraError); return; }
+
+            const itensParaSalvar = itens.map(item => ({ ...item, sobra_id: sobra.id }));
+            const { error: itensError } = await supabaseClient.from('itens_sobra').insert(itensParaSalvar);
+            if(itensError) { showToast('Erro ao salvar itens da sobra.', true); return; }
+
+            showToast('Sobra registrada com sucesso!');
+            renderRegistrarSobra();
+        };
+        
+        // --- LÓGICA: DASHBOARD (ADMINISTRADOR) ---
+        const renderDashboard = () => {
+            contentArea.innerHTML = `
+                <div class="space-y-6">
+                    <div class="p-4 bg-white rounded-lg shadow-md">
+                        <div class="flex flex-wrap items-center gap-4">
+                            <div class="flex-grow">
+                                <label for="start-date" class="text-sm font-medium text-gray-700">Data Início</label>
+                                <input type="date" id="start-date" class="w-full p-2 mt-1 border rounded-md">
+                            </div>
+                            <div class="flex-grow">
+                                <label for="end-date" class="text-sm font-medium text-gray-700">Data Fim</label>
+                                <input type="date" id="end-date" class="w-full p-2 mt-1 border rounded-md">
+                            </div>
+                            <div class="self-end">
+                                <button id="filter-btn" class="w-full px-6 py-2 font-medium text-white bg-blue-600 rounded-md hover:bg-blue-500">Filtrar</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="dashboard-content" class="space-y-6">
+                         <div class="flex justify-center items-center p-10"><div class="loader"></div></div>
+                    </div>
+                </div>
+            `;
+
+            const startDateInput = document.getElementById('start-date');
+            const endDateInput = document.getElementById('end-date');
+            
+            const today = new Date();
+            const firstDay = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().split('T')[0];
+            const lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0).toISOString().split('T')[0];
+            
+            startDateInput.value = firstDay;
+            endDateInput.value = lastDay;
+
+            document.getElementById('filter-btn').addEventListener('click', loadDashboardData);
+            loadDashboardData(); // Carga inicial
+        };
+
+        const loadDashboardData = async () => {
+            const dashboardContent = document.getElementById('dashboard-content');
+            dashboardContent.innerHTML = `<div class="flex justify-center items-center p-10"><div class="loader"></div></div>`;
+            
+            const startDate = document.getElementById('start-date').value;
+            const endDate = document.getElementById('end-date').value;
+
+            if (!startDate || !endDate) {
+                showToast('Por favor, selecione um período de datas.', true);
+                dashboardContent.innerHTML = '';
+                return;
+            }
+
+            const { data, error } = await supabaseClient.from('retornos')
+                .select(`
+                    data_retorno,
+                    motivos_retorno(descricao),
+                    notas_fiscais(id, vendedores(nome)),
+                    motorista:equipe!retornos_motorista_id_fkey(nome),
+                    ajudante:equipe!retornos_ajudante_id_fkey(nome)
+                `)
+                .gte('data_retorno', startDate)
+                .lte('data_retorno', endDate);
+
+            if (error) {
+                showToast('Erro ao carregar dados do dashboard.', true);
+                dashboardContent.innerHTML = `<p class="text-red-500">Não foi possível carregar os dados.</p>`;
+                return;
+            }
+            
+            const totalRetornos = data.length;
+            const notasUnicas = new Set(data.map(r => r.notas_fiscais?.id).filter(id => id != null));
+            const totalNotasUnicas = notasUnicas.size;
+            const relacao = totalNotasUnicas > 0 ? (totalRetornos / totalNotasUnicas).toFixed(2) : "0.00";
+
+            dashboardContent.innerHTML = `
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="p-6 bg-indigo-600 text-white rounded-lg shadow-lg text-center">
+                        <h3 class="text-lg font-medium">Total de Retornos</h3>
+                        <p class="text-4xl font-bold">${totalRetornos}</p>
+                    </div>
+                    <div class="p-6 bg-purple-600 text-white rounded-lg shadow-lg text-center">
+                        <h3 class="text-lg font-medium">Notas Únicas</h3>
+                        <p class="text-4xl font-bold">${totalNotasUnicas}</p>
+                    </div>
+                    <div class="p-6 bg-teal-600 text-white rounded-lg shadow-lg text-center">
+                        <h3 class="text-lg font-medium">Retornos por Nota</h3>
+                        <p class="text-4xl font-bold">${relacao}</p>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="p-6 bg-white rounded-lg shadow-lg">
+                        <div class="h-80 overflow-y-auto">
+                            <canvas id="motivosChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="p-6 bg-white rounded-lg shadow-lg"><canvas id="volumeDiarioChart"></canvas></div>
+                    <div class="p-6 bg-white rounded-lg shadow-lg">
+                        <div class="h-80 overflow-y-auto">
+                            <canvas id="topRcasChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="p-6 bg-white rounded-lg shadow-lg">
+                        <div class="h-80 overflow-y-auto">
+                            <canvas id="topEquipesChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            processAndRenderCharts(data);
+        };
+
+        const processAndRenderCharts = (data) => {
+            const retornosPorMotivo = data.reduce((acc, curr) => {
+                const motivo = curr.motivos_retorno.descricao;
+                acc[motivo] = (acc[motivo] || 0) + 1;
+                return acc;
+            }, {});
+
+            const volumePorDia = data.reduce((acc, curr) => {
+                const dia = new Date(curr.data_retorno).toLocaleDateString('pt-BR', {timeZone: 'UTC'});
+                acc[dia] = (acc[dia] || 0) + 1;
+                return acc;
+            }, {});
+
+            const retornosPorRca = data.reduce((acc, curr) => {
+                const rca = curr.notas_fiscais?.vendedores?.nome || 'N/A';
+                if (rca !== 'N/A') {
+                    acc[rca] = (acc[rca] || 0) + 1;
+                }
+                return acc;
+            }, {});
+
+            const retornosPorEquipe = data.reduce((acc, curr) => {
+                const equipe = `${curr.motorista.nome} & ${curr.ajudante.nome}`;
+                acc[equipe] = (acc[equipe] || 0) + 1;
+                return acc;
+            }, {});
+
+            const topRcas = Object.entries(retornosPorRca).sort(([,a],[,b]) => b-a).slice(0, 5);
+            const topEquipes = Object.entries(retornosPorEquipe).sort(([,a],[,b]) => b-a).slice(0, 5);
+            
+            renderChart('motivosChart', 'bar', Object.keys(retornosPorMotivo), Object.values(retornosPorMotivo), 'Retornos por Motivo');
+            renderChart('volumeDiarioChart', 'line', Object.keys(volumePorDia), Object.values(volumePorDia), 'Volume de Retornos por Dia');
+            renderChart('topRcasChart', 'bar', topRcas.map(item => item[0]), topRcas.map(item => item[1]), 'Top 5 RCAs com Mais Retornos');
+            renderChart('topEquipesChart', 'bar', topEquipes.map(item => item[0]), topEquipes.map(item => item[1]), 'Top 5 Equipes com Mais Retornos');
+        };
+
+        const renderChart = (canvasId, type, labels, data, title) => {
+            if (charts[canvasId]) {
+                charts[canvasId].destroy();
+            }
+            const ctx = document.getElementById(canvasId).getContext('2d');
+            charts[canvasId] = new Chart(ctx, {
+                type: type,
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Quantidade',
+                        data: data,
+                        backgroundColor: [
+                            'rgba(54, 162, 235, 0.6)', 'rgba(255, 99, 132, 0.6)', 'rgba(255, 206, 86, 0.6)',
+                            'rgba(75, 192, 192, 0.6)', 'rgba(153, 102, 255, 0.6)', 'rgba(255, 159, 64, 0.6)'
+                        ],
+                        borderColor: [
+                            'rgba(54, 162, 235, 1)', 'rgba(255, 99, 132, 1)', 'rgba(255, 206, 86, 1)',
+                            'rgba(75, 192, 192, 1)', 'rgba(153, 102, 255, 1)', 'rgba(255, 159, 64, 1)'
+                        ],
+                        borderWidth: 1,
+                        fill: type === 'line' ? false : true,
+                        tension: 0.1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        title: { display: true, text: title }
+                    },
+                    scales: (type === 'bar' || type === 'line') ? {
+                        y: { beginAtZero: true }
+                    } : {}
+                }
+            });
+        };
+
+        // --- LÓGICA: RELATÓRIOS (ADMINISTRADOR) ---
+        const renderRelatorioSobras = async () => {
+             contentArea.innerHTML = `
+                <div class="space-y-6">
+                    <div class="p-4 bg-white rounded-lg shadow-md">
+                        <h2 class="text-xl font-bold mb-4">Relatório de Sobras</h2>
+                        <div class="flex flex-wrap items-center gap-4">
+                            <div class="flex-grow">
+                                <label for="start-date-sobra" class="text-sm font-medium text-gray-700">Data Início</label>
+                                <input type="date" id="start-date-sobra" class="w-full p-2 mt-1 border rounded-md">
+                            </div>
+                            <div class="flex-grow">
+                                <label for="end-date-sobra" class="text-sm font-medium text-gray-700">Data Fim</label>
+                                <input type="date" id="end-date-sobra" class="w-full p-2 mt-1 border rounded-md">
+                            </div>
+                            <div class="self-end">
+                                <button id="filter-sobra-btn" class="w-full px-6 py-2 font-medium text-white bg-blue-600 rounded-md hover:bg-blue-500">Filtrar</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="sobras-result-container" class="bg-white rounded-lg shadow-lg p-4"></div>
+                </div>
+            `;
+            const startDateInput = document.getElementById('start-date-sobra');
+            const endDateInput = document.getElementById('end-date-sobra');
+            
+            const today = new Date();
+            const firstDay = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().split('T')[0];
+            const lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0).toISOString().split('T')[0];
+            
+            startDateInput.value = firstDay;
+            endDateInput.value = lastDay;
+
+            document.getElementById('filter-sobra-btn').addEventListener('click', loadRelatorioSobrasData);
+            loadRelatorioSobrasData();
+        };
+
+        const loadRelatorioSobrasData = async () => {
+            const resultContainer = document.getElementById('sobras-result-container');
+            resultContainer.innerHTML = `<div class="flex justify-center"><div class="loader"></div></div>`;
+            const startDate = document.getElementById('start-date-sobra').value;
+            const endDate = document.getElementById('end-date-sobra').value;
+
+            const { data, error } = await supabaseClient.from('sobras')
+                .select(`
+                    *,
+                    motorista:equipe!sobras_motorista_id_fkey(nome),
+                    ajudante:equipe!sobras_ajudante_id_fkey(nome),
+                    itens_sobra(*, produtos(descricao, embalagem))
+                `)
+                .gte('created_at', startDate)
+                .lte('created_at', new Date(endDate + 'T23:59:59').toISOString());
+
+            if (error) { resultContainer.innerHTML = `<p class="text-red-500">Erro ao carregar sobras.</p>`; return; }
+            if (data.length === 0) { resultContainer.innerHTML = `<p class="text-gray-500">Nenhuma sobra encontrada no período.</p>`; return; }
+            
+            const sobrasHtml = data.map(sobra => `
+                <div class="border rounded-md p-4 mb-4">
+                    <p><strong>Carregamento:</strong> ${sobra.carregamento_numero}</p>
+                    <p><strong>Data:</strong> ${new Date(sobra.created_at).toLocaleDateString('pt-BR')}</p>
+                    <p><strong>Equipe:</strong> ${sobra.motorista.nome} & ${sobra.ajudante.nome}</p>
+                    <h4 class="font-bold mt-2">Itens:</h4>
+                    <ul>${sobra.itens_sobra.map(item => `<li>- ${item.quantidade} ${item.produtos.embalagem} de ${item.produtos.descricao}</li>`).join('')}</ul>
+                </div>
+            `).join('');
+            resultContainer.innerHTML = sobrasHtml;
+        };
+
+        const renderRelatorioGeral = async () => {
+            const { data: motivos, error } = await supabaseClient.from('motivos_retorno').select('*');
+            if (error) { showToast('Erro ao carregar motivos.', true); return; }
+            const motivosOptions = motivos.map(m => `<option value="${m.id}">${m.descricao}</option>`).join('');
+
+            contentArea.innerHTML = `
+                <div class="space-y-6">
+                    <div class="p-4 bg-white rounded-lg shadow-md">
+                        <h2 class="text-xl font-bold mb-4">Relatório Geral de Retornos</h2>
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-end">
+                            <div>
+                                <label for="start-date-geral" class="text-sm font-medium text-gray-700">Data Início</label>
+                                <input type="date" id="start-date-geral" class="w-full p-2 mt-1 border rounded-md">
+                            </div>
+                            <div>
+                                <label for="end-date-geral" class="text-sm font-medium text-gray-700">Data Fim</label>
+                                <input type="date" id="end-date-geral" class="w-full p-2 mt-1 border rounded-md">
+                            </div>
+                            <div>
+                                <label for="nf-filter" class="text-sm font-medium text-gray-700">Nota Fiscal</label>
+                                <input type="number" id="nf-filter" class="w-full p-2 mt-1 border rounded-md" placeholder="Número da NF">
+                            </div>
+                            <div>
+                                <label for="motivo-filter" class="text-sm font-medium text-gray-700">Motivo</label>
+                                <select id="motivo-filter" class="w-full p-2 mt-1 border rounded-md"><option value="">Todos</option>${motivosOptions}</select>
+                            </div>
+                            <div>
+                                <label for="status-entrega-filter" class="text-sm font-medium text-gray-700">Status Entrega</label>
+                                <select id="status-entrega-filter" class="w-full p-2 mt-1 border rounded-md">
+                                    <option value="">Todos</option>
+                                    <option>ENTREGUE</option>
+                                    <option>PENDENTE</option>
+                                    <option>RECUSADO</option>
+                                </select>
+                            </div>
+                            <div class="self-end">
+                                <button id="filter-geral-btn" class="w-full px-6 py-2 font-medium text-white bg-blue-600 rounded-md hover:bg-blue-500">Filtrar</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="geral-result-container" class="bg-white rounded-lg shadow-lg p-4"></div>
+                </div>
+            `;
+
+            const startDateInput = document.getElementById('start-date-geral');
+            const endDateInput = document.getElementById('end-date-geral');
+            
+            const today = new Date();
+            const firstDay = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().split('T')[0];
+            const lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0).toISOString().split('T')[0];
+            
+            startDateInput.value = firstDay;
+            endDateInput.value = lastDay;
+
+            document.getElementById('filter-geral-btn').addEventListener('click', loadRelatorioGeralData);
+            loadRelatorioGeralData();
+        };
+
+        const loadRelatorioGeralData = async () => {
+            const resultContainer = document.getElementById('geral-result-container');
+            resultContainer.innerHTML = `<div class="flex justify-center"><div class="loader"></div></div>`;
+            
+            const startDate = document.getElementById('start-date-geral').value;
+            const endDate = document.getElementById('end-date-geral').value;
+            const nfFilter = document.getElementById('nf-filter').value;
+            const motivoFilter = document.getElementById('motivo-filter').value;
+            const statusEntregaFilter = document.getElementById('status-entrega-filter').value;
+
+            let query = supabaseClient.from('retornos').select(`
+                *,
+                notas_fiscais!inner(numero_nf, ultimo_status_entrega),
+                motivos_retorno(descricao)
+            `);
+
+            if (startDate) query = query.gte('data_retorno', startDate);
+            if (endDate) query = query.lte('data_retorno', endDate);
+            if (nfFilter) query = query.eq('notas_fiscais.numero_nf', nfFilter);
+            if (motivoFilter) query = query.eq('motivo_retorno_id', motivoFilter);
+            if (statusEntregaFilter) query = query.eq('notas_fiscais.ultimo_status_entrega', statusEntregaFilter);
+
+            const { data, error } = await query;
+            
+            if (error) { resultContainer.innerHTML = `<p class="text-red-500">Erro ao carregar relatório.</p>`; console.error(error); return; }
+            if (data.length === 0) { resultContainer.innerHTML = `<p class="text-gray-500">Nenhum retorno encontrado para os filtros selecionados.</p>`; return; }
+
+            const tableHtml = `
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-gray-50"><tr>
+                            <th class="p-2">#</th><th class="p-2">Data</th><th class="p-2">NF</th>
+                            <th class="p-2">Motivo</th><th class="p-2">Status</th><th class="p-2">Status Entrega</th>
+                        </tr></thead>
+                        <tbody>${data.map(r => `
+                            <tr class="border-b">
+                                <td class="p-2">${r.id}</td>
+                                <td class="p-2">${new Date(r.data_retorno).toLocaleDateString('pt-BR', {timeZone: 'UTC'})}</td>
+                                <td class="p-2">${r.notas_fiscais?.numero_nf || 'N/A'}</td>
+                                <td class="p-2">${r.motivos_retorno.descricao}</td>
+                                <td class="p-2">${r.status}</td>
+                                <td class="p-2">${r.notas_fiscais?.ultimo_status_entrega || 'N/A'}</td>
+                            </tr>`).join('')}
+                        </tbody>
+                    </table>
+                </div>`;
+            resultContainer.innerHTML = tableHtml;
+        };
+
+        // --- Inicialização ---
+        document.addEventListener('DOMContentLoaded', () => {
+            checkUserSession();
+        });
+
+    </script>
+</body>
+</html>
